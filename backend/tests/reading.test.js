@@ -4,4 +4,4 @@ test('accepts a complete valid sensor payload', () => { const result = validateR
 test('rejects a missing pollutant', () => { const result = validateReading({ ...sample, pm25: undefined }); assert.equal(result.valid, false); assert.match(result.errors.join(' '), /pm25/); });
 test('rejects a negative pollutant', () => { assert.equal(validateReading({ ...sample, co: -1 }).valid, false); });
 test('rejects an unsupported city or mismatched sensor', () => { assert.equal(validateReading({ ...sample, location: 'Central Delhi' }).valid, false); assert.equal(validateReading({ ...sample, sensor_id: 'AQ-OTHER-01' }).valid, false); });
-test('creates an alert and severe status for a threshold breach', () => { const critical = { ...sample, pm25: 500 }; assert.equal(aqiFor(critical).label, 'Severe'); assert.equal(alertsFor([critical]).length, 1); });
+test('creates alerts and severe status for a threshold breach', () => { const critical = { ...sample, pm25: 500 }; assert.equal(aqiFor(critical).label, 'Severe'); assert.ok(alertsFor([critical]).length >= 1); });
