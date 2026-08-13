@@ -1,0 +1,15 @@
+// CPCB NAQI concentration breakpoints. CO is measured in mg/m³; all other pollutant fields are μg/m³.
+const BREAKPOINTS = {
+  pm25: [[0,30,0,50],[31,60,51,100],[61,90,101,200],[91,120,201,300],[121,250,301,400],[251,500,401,500]],
+  pm10: [[0,50,0,50],[51,100,51,100],[101,250,101,200],[251,350,201,300],[351,430,301,400],[431,600,401,500]],
+  no2: [[0,40,0,50],[41,80,51,100],[81,180,101,200],[181,280,201,300],[281,400,301,400],[401,500,401,500]],
+  o3: [[0,50,0,50],[51,100,51,100],[101,168,101,200],[169,208,201,300],[209,748,301,400],[749,1000,401,500]],
+  co: [[0,1,0,50],[1.1,2,51,100],[2.1,10,101,200],[10.1,17,201,300],[17.1,34,301,400],[34.1,50,401,500]],
+  so2: [[0,40,0,50],[41,80,51,100],[81,380,101,200],[381,800,201,300],[801,1600,301,400],[1601,2000,401,500]]
+};
+const CATEGORIES = [[50,'Good','#4daf68'],[100,'Satisfactory','#d9a429'],[200,'Moderately Polluted','#e98a2e'],[300,'Poor','#dd5a32'],[400,'Very Poor','#b64445'],[500,'Severe','#7d263a']];
+function subIndex(value, bands) { const band = bands.find(([low, high]) => value >= low && value <= high) || bands.at(-1); const [cl, ch, il, ih] = band; return Math.min(500, Math.round(((ih - il) / (ch - cl)) * (Math.min(value, ch) - cl) + il)); }
+function aqiFor(reading) { const indices = Object.fromEntries(Object.entries(BREAKPOINTS).filter(([key]) => Number.isFinite(reading[key])).map(([key, bands]) => [key, subIndex(Number(reading[key]), bands)])); const score = Math.max(...Object.values(indices), 0); const [limit, label, color] = CATEGORIES.find(([limit]) => score <= limit) || CATEGORIES.at(-1); const dominant = Object.entries(indices).sort((a,b) => b[1] - a[1])[0]?.[0] || 'pm25'; return { score, label, color, dominant, subIndices: indices, methodology: 'CPCB breakpoint-based demo calculation' }; }
+function alertsFor(readings) { return readings.flatMap(reading => { const aqi = aqiFor(reading); return Object.entries(aqi.subIndices).filter(([, value]) => value > 100).map(([pollutant, value]) => ({ id: `${reading.id}-${pollutant}`, city: reading.location, sensor_id: reading.sensor_id, pollutant, value: reading[pollutant], threshold: 100, severity: value > 300 ? 'Severe' : value > 200 ? 'High' : 'Warning', timestamp: reading.timestamp, status: 'Active', title: `${pollutant.toUpperCase().replace('PM25','PM2.5')} elevated in ${reading.location}` })); }).sort((a,b) => Date.parse(b.timestamp)-Date.parse(a.timestamp)).slice(0, 20); }
+function sensorHealth(readings) { const latest = new Map(); readings.forEach(reading => { if (!latest.has(reading.sensor_id) || Date.parse(reading.timestamp) > Date.parse(latest.get(reading.sensor_id).timestamp)) latest.set(reading.sensor_id, reading); }); return [...latest.values()].map(reading => { const minutes = (Date.now() - Date.parse(reading.timestamp)) / 60_000; return { sensor_id: reading.sensor_id, location: reading.location, last_seen: reading.timestamp, health: minutes <= 10 ? 'ONLINE' : minutes <= 60 ? 'WARNING' : 'OFFLINE', pollutants: ['PM2.5','PM10','NO2','CO','SO2','O3'] }; }); }
+module.exports = { BREAKPOINTS, aqiFor, alertsFor, sensorHealth };

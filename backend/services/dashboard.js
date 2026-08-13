@@ -1,0 +1,3 @@
+const db = require('./database'); const { aqiFor, alertsFor, sensorHealth } = require('./air-quality'); const { CITIES, cityByName } = require('../models/cities');
+async function getDashboard(location, hours) { const city = cityByName(location) || CITIES[0]; const readings = await db.query({ location: city.name, hours }); const allReadings = await db.all(); if (!readings.length) return { empty: true, city, cities: CITIES, readings: [], alerts: [], sensors: sensorHealth(allReadings) }; const latest = readings.at(-1); return { city, latest, previous: readings.at(-2) || latest, aqi: aqiFor(latest), alerts: alertsFor(readings), readings, sensors: sensorHealth(allReadings), cities: CITIES, simulated: true }; }
+module.exports = { getDashboard };
